@@ -1,11 +1,18 @@
 ---
-status: ideation
+status: superseded
 created: 2026-05-06
+superseded_at: 2026-05-06
+superseded_by: "[[AI-Companion構想]]"
 owner: 遠藤新大
-position: V-Corp の 3 つ目の独立プロダクト (よりそい / ひとつ とは別物)
 ---
 
-# 障害者限定 SNS (仮)
+> [!warning] このプロジェクトは別の形にピボットしました
+> 2026-05-06: SNS という形は採用せず、**Premium AI Companion** に方向転換しました。
+> 理由: (1) よりそい (匿名コミュ) と近すぎる、(2) SNS 飽和、(3) 直感的に違和感
+> 新しい構想は [[AI-Companion構想]] を参照。
+> このノートは "探索の記録" として残す。
+
+# 障害者限定 SNS (仮) — ARCHIVED
 
 ## ビジョン (1 行)
 

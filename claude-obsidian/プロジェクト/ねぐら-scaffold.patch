@@ -1,0 +1,500 @@
+diff --git a/app/page.tsx b/app/page.tsx
+index 7054d77..ea53f1f 100644
+--- a/app/page.tsx
++++ b/app/page.tsx
+@@ -105,6 +105,14 @@ export default function Home() {
+               href="https://hitotsu.v-corp.inc"
+               status={daysToBeta > 0 ? "Beta 6/1" : daysToLaunch > 0 ? "Beta" : "Live"}
+             />
++            <ProductCard
++              name="ねぐら"
++              tagline="わかったフリをしない、AI の話し相手。"
++              description="発達特性 (ADHD・ASD・トゥレット) や精神的な困りごとを持つ当事者のための、『わかる風』を返さない AI 話し相手 SaaS。月額 ¥1,980 〜。"
++              url="negura.v-corp.inc"
++              href="https://negura.v-corp.inc"
++              status="構想中"
++            />
+           </div>
+         </Section>
+ 
+diff --git a/apps/negura/.env.example b/apps/negura/.env.example
+new file mode 100644
+index 0000000..09c576a
+--- /dev/null
++++ b/apps/negura/.env.example
+@@ -0,0 +1,40 @@
++# Supabase
++# Project: negura (ap-northeast-1) ── 後で作成
++# Dashboard: https://supabase.com/dashboard/project/<id>
++NEXT_PUBLIC_SUPABASE_URL=
++NEXT_PUBLIC_SUPABASE_ANON_KEY=
++
++# Site (used for auth redirect URL)
++# 開発: http://localhost:3002
++# 本番: https://negura.v-corp.inc
++NEXT_PUBLIC_SITE_URL=http://localhost:3002
++
++# Anthropic Claude API (Server-side only, NEVER expose to client)
++# console.anthropic.com → API Keys から取得
++# AI 会話に使用 (Claude Opus 4.7 メイン、軽処理は Haiku 4.5)
++ANTHROPIC_API_KEY=
++
++# Stripe (V-Corp 親 ⊃ ねぐら 子アカウント: acct_1TTwVgKI7ZpAiDRv)
++# Server-side: 秘密キー (ねぐらアカウントの sk_live_...)
++STRIPE_SECRET_KEY=
++# Server-side: webhook 署名検証用 (whsec_...)
++STRIPE_WEBHOOK_SECRET=
++# Client-side OK: Checkout セッション作成時に使う Price ID (Pro)
++NEXT_PUBLIC_STRIPE_PRICE_ID=price_1TTwtGKI7ZpAiDRvkm7lZJpi
++
++# Supabase service role key (webhook で RLS をバイパスして書込)
++# Server-side only, NEVER expose to client
++SUPABASE_SERVICE_ROLE_KEY=
++
++# Admin allowlist (カンマ区切りの メアド)
++# ここに含まれる メアドのユーザーは課金スキップで全機能利用可
++ADMIN_EMAILS=arata@v-corp.inc
++
++# Resend (メール送信、招待メール用)
++# https://resend.com/api-keys から発行
++# 招待メール送信に使用 (sender: noreply@v-corp.inc)
++RESEND_API_KEY=
++
++# α版招待制スイッチ
++# true の時、新規サインアップ時に招待コードが必須になる
++INVITE_REQUIRED=true
+diff --git a/apps/negura/.gitignore b/apps/negura/.gitignore
+new file mode 100644
+index 0000000..aea8745
+--- /dev/null
++++ b/apps/negura/.gitignore
+@@ -0,0 +1,10 @@
++node_modules/
++.next/
++out/
++build/
++.DS_Store
++*.pem
++.env*.local
++.vercel
++*.tsbuildinfo
++next-env.d.ts
+diff --git a/apps/negura/README.md b/apps/negura/README.md
+new file mode 100644
+index 0000000..942b1c0
+--- /dev/null
++++ b/apps/negura/README.md
+@@ -0,0 +1,46 @@
++# ねぐら (negura)
++
++> わかったフリをしない、AI の話し相手。
++
++V-Corp の 3 つ目のプロダクト。神経多様性 (ADHD・自閉スペクトラム・トゥレット症候群・うつ・不安症) を持つ人のための、AI セルフケア / 話し相手アプリ。
++
++## ステータス
++
++**構想中** ── 2026 夏 公開予定。本リポジトリは v0 (Coming Soon ページ) のみ。
++
++## 開発
++
++```bash
++npm install
++cp .env.example .env.local  # 値を埋める
++npm run dev                  # http://localhost:3002
++```
++
++## 環境変数
++
++`.env.example` 参照。本番は Vercel Environment Variables に設定。
++
++## デプロイ
++
++Vercel の `negura` プロジェクトに自動デプロイ (main ブランチへの push)。
++ドメイン: `https://negura.v-corp.inc`
++
++## 関連
++
++- Stripe: V-Corp 親 ⊃ ねぐら 子アカウント (`acct_1TTwVgKI7ZpAiDRv`)
++- Pro Price ID: `price_1TTwtGKI7ZpAiDRvkm7lZJpi` (¥1,980/月 JPY recurring)
++- 兄弟プロダクト: `apps/yorisoi/`, `apps/hitotsu/`
++
++## 設計方針
++
++[../../docs/](../../docs/) と vault (`/home/user/2nd_brain/claude-obsidian/プロジェクト/ねぐら*.md`) を参照。
++
++特に重要:
++- **「わかる〜」「頑張れ」を AI が絶対に返さない設計** (system prompt v1)
++- **当事者文脈をデフォルトで理解** (説明する負担をユーザーに負わせない)
++- **クライシス時の動線** (よりそいホットライン誘導など)
++- **医療と明確な線引き** (診断・治療は行わない)
++
++## ライセンス
++
++Private. © 2026 V-Corp.
+diff --git a/apps/negura/app/globals.css b/apps/negura/app/globals.css
+new file mode 100644
+index 0000000..67196d0
+--- /dev/null
++++ b/apps/negura/app/globals.css
+@@ -0,0 +1,79 @@
++@import "tailwindcss";
++
++/* -----------------------------------------------------------------
++ * V-Corp パレット (cream / sage / sakura) ── ひとつ・ホームページと一致
++ * -----------------------------------------------------------------*/
++
++:root {
++  /* ベースカラー (body 直接指定用) */
++  --background: #f5efd8;
++  --foreground: #2b3623;
++  --muted: #738068;
++  --border: #ece2c0;
++  --accent: #4a553f;
++
++  /* cream (warm off-white scale) */
++  --color-cream-50: #fbf8f0;
++  --color-cream-100: #f5efd8;
++  --color-cream-200: #ece2c0;
++  --color-cream-300: #dccdaa;
++  --color-cream-400: #c5b58d;
++
++  /* sage (calm green-gray scale) */
++  --color-sage-100: #dde3d2;
++  --color-sage-200: #c0ccb0;
++  --color-sage-300: #97a684;
++  --color-sage-400: #738068;
++  --color-sage-500: #5c6850;
++  --color-sage-600: #4a553f;
++  --color-sage-700: #3a4530;
++  --color-sage-800: #2b3623;
++  --color-sage-900: #1f291a;
++
++  /* sakura (soft pink accent) */
++  --color-sakura-100: #f4dde0;
++  --color-sakura-200: #e8b4bc;
++  --color-sakura-300: #d08d96;
++}
++
++@theme inline {
++  --color-background: var(--background);
++  --color-foreground: var(--foreground);
++  --color-muted: var(--muted);
++  --color-border: var(--border);
++  --color-accent: var(--accent);
++
++  --color-cream-50: var(--color-cream-50);
++  --color-cream-100: var(--color-cream-100);
++  --color-cream-200: var(--color-cream-200);
++  --color-cream-300: var(--color-cream-300);
++  --color-cream-400: var(--color-cream-400);
++
++  --color-sage-100: var(--color-sage-100);
++  --color-sage-200: var(--color-sage-200);
++  --color-sage-300: var(--color-sage-300);
++  --color-sage-400: var(--color-sage-400);
++  --color-sage-500: var(--color-sage-500);
++  --color-sage-600: var(--color-sage-600);
++  --color-sage-700: var(--color-sage-700);
++  --color-sage-800: var(--color-sage-800);
++  --color-sage-900: var(--color-sage-900);
++
++  --color-sakura-100: var(--color-sakura-100);
++  --color-sakura-200: var(--color-sakura-200);
++  --color-sakura-300: var(--color-sakura-300);
++
++  --font-sans: var(--font-geist-sans);
++}
++
++html {
++  background: var(--background);
++}
++
++body {
++  background: var(--background);
++  color: var(--foreground);
++  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
++  -webkit-font-smoothing: antialiased;
++  font-feature-settings: "palt";
++}
+diff --git a/apps/negura/app/layout.tsx b/apps/negura/app/layout.tsx
+new file mode 100644
+index 0000000..6ea4d2e
+--- /dev/null
++++ b/apps/negura/app/layout.tsx
+@@ -0,0 +1,43 @@
++import type { Metadata } from "next";
++import { Geist } from "next/font/google";
++import "./globals.css";
++
++const geist = Geist({
++  variable: "--font-geist-sans",
++  subsets: ["latin"],
++  display: "swap",
++});
++
++export const metadata: Metadata = {
++  title: "ねぐら — わかったフリをしない、AI の話し相手",
++  description:
++    "発達特性 (ADHD・自閉スペクトラム・トゥレット) や精神的な困りごとを持つ当事者のための、『わかる風』を返さない AI 話し相手 SaaS。",
++  metadataBase: new URL("https://negura.v-corp.inc"),
++  openGraph: {
++    title: "ねぐら — わかったフリをしない、AI の話し相手",
++    description:
++      "発達特性 (ADHD・自閉スペクトラム・トゥレット) や精神的な困りごとを持つ当事者のための、『わかる風』を返さない AI 話し相手 SaaS。",
++    url: "https://negura.v-corp.inc",
++    siteName: "ねぐら",
++    locale: "ja_JP",
++    type: "website",
++  },
++  twitter: {
++    card: "summary_large_image",
++    title: "ねぐら — わかったフリをしない、AI の話し相手",
++    description:
++      "発達特性 (ADHD・自閉スペクトラム・トゥレット) や精神的な困りごとを持つ当事者のための、『わかる風』を返さない AI 話し相手 SaaS。",
++  },
++};
++
++export default function RootLayout({
++  children,
++}: Readonly<{
++  children: React.ReactNode;
++}>) {
++  return (
++    <html lang="ja" className={geist.variable}>
++      <body>{children}</body>
++    </html>
++  );
++}
+diff --git a/apps/negura/app/page.tsx b/apps/negura/app/page.tsx
+new file mode 100644
+index 0000000..a803430
+--- /dev/null
++++ b/apps/negura/app/page.tsx
+@@ -0,0 +1,138 @@
++export const revalidate = 3600;
++
++export default function Home() {
++  return (
++    <main className="min-h-screen px-6 py-20 sm:px-12 sm:py-28">
++      <div className="mx-auto max-w-2xl">
++        <header className="mb-24">
++          <p className="text-xs tracking-[0.3em] text-sage-400 uppercase">
++            V-Corp · Product 03
++          </p>
++          <h1 className="mt-3 text-6xl sm:text-7xl font-semibold tracking-tight">
++            ねぐら
++          </h1>
++          <p className="mt-10 text-xl sm:text-2xl text-sage-800 leading-[1.7]">
++            わかったフリをしない、
++            <br />
++            AI の話し相手。
++          </p>
++
++          <div className="mt-10 inline-flex items-center gap-3 px-4 py-2.5 rounded-full bg-cream-100 border border-cream-300 text-sm">
++            <span
++              aria-hidden="true"
++              className="w-2 h-2 rounded-full bg-sakura-300 animate-pulse"
++            />
++            <span className="text-sage-700">構想中 — 2026 夏 公開予定</span>
++          </div>
++        </header>
++
++        <Section label="What">
++          <p>
++            発達特性 (ADHD・自閉スペクトラム・トゥレット)、うつ、不安症 ──
++            <br />
++            神経多様性を持つ人のための、AI セルフケア / 話し相手アプリ。
++          </p>
++          <p className="mt-5">
++            既存の AI チャットは「わかる〜」と薄い共感を返してしまう。
++            <br />
++            ねぐら は最初から当事者の文脈を知っている。
++          </p>
++          <p className="mt-5">
++            励まさない、診断しない、急かさない。
++            <br />
++            ただ、ねぐらのように、ここにいる。
++          </p>
++        </Section>
++
++        <Section label="Why">
++          <p>
++            開発者 (V-Corp 代表 / 19 歳) 自身が
++            <br />
++            ADHD・トゥレット症候群の当事者。
++          </p>
++          <p className="mt-5">「自分が一番欲しい」を、AI で形にしている。</p>
++        </Section>
++
++        <Section label="Pricing">
++          <p>月額 ¥1,980 (Pro) / ¥4,980 (Family)</p>
++          <p className="mt-3 text-sm text-sage-500">
++            無料プランも用意予定 (制限付き)。価格・内容は構想段階。
++          </p>
++        </Section>
++
++        <Section label="Updates">
++          <p>
++            開発進捗は{" "}
++            <a
++              className="text-sage-900 underline underline-offset-4 decoration-sage-300 hover:decoration-sage-700 transition-colors"
++              href="https://x.com/arata_vcorp"
++              target="_blank"
++              rel="noreferrer"
++            >
++              @arata_vcorp
++            </a>{" "}
++            で公開中。
++          </p>
++          <p className="mt-3">
++            興味がある方は メールでも:{" "}
++            <a
++              className="text-sage-900 underline underline-offset-4 decoration-sage-300 hover:decoration-sage-700 transition-colors"
++              href="mailto:arata@v-corp.inc?subject=%E3%81%AD%E3%81%90%E3%82%89%20%E3%81%AB%E8%88%88%E5%91%B3%E3%81%8C%E3%81%82%E3%82%8A%E3%81%BE%E3%81%99"
++            >
++              arata@v-corp.inc
++            </a>
++          </p>
++        </Section>
++
++        <footer className="pt-12 mt-20 border-t border-cream-200 space-y-4 text-sm text-sage-400">
++          <div>
++            <a
++              href="https://v-corp.inc/"
++              className="hover:text-sage-800 transition-colors"
++            >
++              ← V-Corp に戻る
++            </a>
++          </div>
++          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
++            <a
++              href="https://v-corp.inc/legal/terms"
++              className="hover:text-sage-800 transition-colors"
++            >
++              利用規約
++            </a>
++            <a
++              href="https://v-corp.inc/legal/privacy"
++              className="hover:text-sage-800 transition-colors"
++            >
++              プライバシーポリシー
++            </a>
++            <a
++              href="https://v-corp.inc/legal/tokushoho"
++              className="hover:text-sage-800 transition-colors"
++            >
++              特定商取引法に基づく表記
++            </a>
++          </div>
++          <div>© 2026 V-Corp · ねぐら</div>
++        </footer>
++      </div>
++    </main>
++  );
++}
++
++function Section({
++  label,
++  children,
++}: {
++  label: string;
++  children: React.ReactNode;
++}) {
++  return (
++    <section className="mb-20">
++      <h2 className="text-xs tracking-[0.3em] text-sage-400 uppercase mb-6">
++        {label}
++      </h2>
++      <div className="text-sage-700 leading-[1.9]">{children}</div>
++    </section>
++  );
++}
+diff --git a/apps/negura/next.config.ts b/apps/negura/next.config.ts
+new file mode 100644
+index 0000000..0e84656
+--- /dev/null
++++ b/apps/negura/next.config.ts
+@@ -0,0 +1,9 @@
++import type { NextConfig } from "next";
++import path from "node:path";
++
++const nextConfig: NextConfig = {
++  // monorepo: workspace root を本アプリのディレクトリに固定
++  outputFileTracingRoot: path.join(__dirname),
++};
++
++export default nextConfig;
+diff --git a/apps/negura/package.json b/apps/negura/package.json
+new file mode 100644
+index 0000000..f5733ed
+--- /dev/null
++++ b/apps/negura/package.json
+@@ -0,0 +1,28 @@
++{
++  "name": "negura",
++  "version": "0.1.0",
++  "private": true,
++  "scripts": {
++    "dev": "next dev --port 3002",
++    "build": "next build",
++    "start": "next start"
++  },
++  "dependencies": {
++    "@anthropic-ai/sdk": "^0.92.0",
++    "@supabase/ssr": "^0.10.2",
++    "@supabase/supabase-js": "^2.74.0",
++    "next": "15.5.15",
++    "react": "^19.0.0",
++    "react-dom": "^19.0.0",
++    "stripe": "^22.1.0"
++  },
++  "devDependencies": {
++    "@tailwindcss/postcss": "^4.0.6",
++    "@types/node": "^22",
++    "@types/react": "^19",
++    "@types/react-dom": "^19",
++    "postcss": "^8",
++    "tailwindcss": "^4.0.6",
++    "typescript": "^5"
++  }
++}
+diff --git a/apps/negura/postcss.config.mjs b/apps/negura/postcss.config.mjs
+new file mode 100644
+index 0000000..61e3684
+--- /dev/null
++++ b/apps/negura/postcss.config.mjs
+@@ -0,0 +1,7 @@
++const config = {
++  plugins: {
++    "@tailwindcss/postcss": {},
++  },
++};
++
++export default config;
+diff --git a/apps/negura/tsconfig.json b/apps/negura/tsconfig.json
+new file mode 100644
+index 0000000..6420eed
+--- /dev/null
++++ b/apps/negura/tsconfig.json
+@@ -0,0 +1,21 @@
++{
++  "compilerOptions": {
++    "target": "ES2017",
++    "lib": ["dom", "dom.iterable", "esnext"],
++    "allowJs": true,
++    "skipLibCheck": true,
++    "strict": true,
++    "noEmit": true,
++    "esModuleInterop": true,
++    "module": "esnext",
++    "moduleResolution": "bundler",
++    "resolveJsonModule": true,
++    "isolatedModules": true,
++    "jsx": "preserve",
++    "incremental": true,
++    "plugins": [{ "name": "next" }],
++    "paths": { "@/*": ["./*"] }
++  },
++  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
++  "exclude": ["node_modules"]
++}

@@ -51,6 +51,11 @@ auth.json
 WIKI*.md
 PROMPT.md
 Welcome.md
+
+# Personal mental health / journal entries (NEVER commit — sensitive)
+傷ついた言葉メモ.md
+プライベート/
+日記/
 *.tmp.*
 Obsidian vault*
 Untitled.canvas
